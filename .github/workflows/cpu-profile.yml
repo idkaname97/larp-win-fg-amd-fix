@@ -1,0 +1,33 @@
+name: Windows CPU profiling build
+
+on:
+  push:
+    branches: [cpu-profile-5700x3d]
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: windows-latest
+    env:
+      CARGO_PROFILE_RELEASE_DEBUG: '2'
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build optimized LARP with full debug symbols
+        run: cargo build --locked --release -p larp
+      - name: Verify executable and matching symbols
+        shell: pwsh
+        run: |
+          foreach ($name in 'larp.exe', 'larp.pdb') {
+            $file = Get-Item -LiteralPath (Join-Path 'target/release' $name) -ErrorAction Stop
+            if ($file.Length -eq 0) { throw "Empty build output: $name" }
+          }
+      - uses: actions/upload-artifact@v4
+        with:
+          name: larp-windows-cpu-profile
+          path: |
+            target/release/larp.exe
+            target/release/larp.pdb
+          retention-days: 14
+          if-no-files-found: error
