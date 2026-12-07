@@ -2,7 +2,7 @@ name: CI
 
 on:
   push:
-    branches: [main, amd-test, linux-test]
+    branches: [main, amd-test, linux-test, amd-fg-present-queue-experiment]
   pull_request:
     branches: [main, amd-test, linux-test]
   merge_group:
@@ -130,6 +130,15 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: larp-pr-${{ github.event.pull_request.number }}-${{ github.event.pull_request.head.sha }}
+          path: target/release/larp.exe
+          retention-days: 7
+          if-no-files-found: error
+
+      - name: Upload AMD present queue experiment binary
+        if: github.event_name == 'push' && github.ref == 'refs/heads/amd-fg-present-queue-experiment'
+        uses: actions/upload-artifact@v4
+        with:
+          name: larp-amd-present-queue-${{ github.sha }}
           path: target/release/larp.exe
           retention-days: 7
           if-no-files-found: error
