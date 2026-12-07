@@ -1,0 +1,49 @@
+name: Publish AMD present queue prerelease
+
+on:
+  push:
+    branches: [amd-fg-present-queue-experiment]
+    paths: [.github/workflows/publish-amd-present-queue.yml]
+
+permissions:
+  actions: read
+  contents: write
+
+concurrency: publish-v1.2.3-amd.2-present-queue.1
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - name: Verify the tested Windows artifact and publish
+        shell: bash
+        run: |
+          if gh release view 'v1.2.3-amd.2-present-queue.1' --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            exit 0
+          fi
+          gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/16092176789/zip" > 'larp-v1.2.3-amd.2-present-queue.1-windows-x64.zip'
+          echo '649de1c35af4d14bd4495546f3c5a3b4699adae077842ae3ec6e8c35f1e67559  larp-v1.2.3-amd.2-present-queue.1-windows-x64.zip' | sha256sum --check
+          unzip -Z1 'larp-v1.2.3-amd.2-present-queue.1-windows-x64.zip' | grep -Fx 'larp.exe'
+          sha256sum 'larp-v1.2.3-amd.2-present-queue.1-windows-x64.zip' > SHA256SUMS.txt
+          cat <<'NOTES' > release-notes.md
+          Experimental Windows update for an existing LARP v1.2.3-amd.2 installation. Based on the upstream AMD test release and the dedicated D3D12 presentation queue proposed in [larpcity/larp#1232](https://github.com/larpcity/larp/pull/1232) for the pacing behavior reported in [#2525](https://github.com/larpcity/larp/issues/2525).
+          
+          ### Install and try it
+          
+          1. Back up the existing `bin/larp.exe`.
+          2. Extract the release ZIP and copy its `larp.exe` into `bin`.
+          3. In `bin/launch.ps1`, add `$env:LARP_PRESENT_QUEUE = '1'` before the script starts `larp.exe`. Launch your usual Series S or X profile and enable FSR Frame Generation 2×.
+          4. For a baseline comparison, set the value to `'0'` and fully relaunch. To restore the previous binary, restore your backup.
+          
+          ### Test results and known issues
+          
+          GitHub Actions passed Windows workspace tests, the diagnostics check, and the release build. A local A/B test on one Radeon RX 7900 GRE at a 58 FPS cap showed smoother camera motion with the dedicated queue. Visible tearing still occurred on the 60 Hz TV. Disabling LARP's tearing flag produced a thin line at the bottom on that setup. FreeSync engagement during LARP gameplay was unverified.
+          
+          This ZIP contains the Windows executable. The GitHub source archives correspond to the exact commit used to build it.
+          NOTES
+          gh release create 'v1.2.3-amd.2-present-queue.1' 'larp-v1.2.3-amd.2-present-queue.1-windows-x64.zip' SHA256SUMS.txt \
+            --repo "$GITHUB_REPOSITORY" --target '2f22230fe822df0ea919ed6a4b845269715e3e94' \
+            --prerelease --latest=false --title 'LARP v1.2.3-amd.2 AMD present queue experiment 1' \
+            --notes-file release-notes.md
