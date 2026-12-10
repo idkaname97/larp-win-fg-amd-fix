@@ -1,0 +1,50 @@
+name: Publish tested stable AMD present queue
+
+on:
+  push:
+    branches: [amd-1.3.0-stable-present-queue]
+    paths: [.github/workflows/publish-stable-amd-present-queue.yml]
+
+permissions:
+  actions: read
+  contents: write
+
+concurrency: publish-v1.3.0-amd-present-queue.1
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - name: Verify and publish the tested ZIP
+        shell: bash
+        run: |
+          gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/16281532540/zip" > 'larp-v1.3.0-amd-present-queue.1-windows-x64.zip'
+          echo 'a73a3b5f8452c6f576eb427010dcc7868467e7ad6acd420ea8dfe16197f0a71e  larp-v1.3.0-amd-present-queue.1-windows-x64.zip' > SHA256SUMS.txt
+          sha256sum --check SHA256SUMS.txt
+          unzip -Z1 'larp-v1.3.0-amd-present-queue.1-windows-x64.zip' | grep -Fx 'larp.exe'
+          cat <<'NOTES' > release-notes.md
+          Experimental frame-generation pacing patch for an existing **stable LarpCity v1.3.0 Windows AMD** installation. This release contains the exact Windows executable tested on an RX 7900 GRE. Windows workspace tests, shader tests, the diagnostics check, and the release build passed in CI. The user confirmed smooth frame generation in-game on that card.
+          
+          ### Install
+          
+          1. Start with the official stable v1.3.0 **Windows AMD** package, then back up its `bin/larp.exe`.
+          2. Extract this ZIP and copy its `larp.exe` into `bin`.
+          3. In `bin/launch.ps1`, add `$env:LARP_PRESENT_QUEUE = '1'` before `Start-Process`. Launch through your usual Series S or X script and enable FSR Frame Generation 2×.
+          4. Check `logs/play.log` for `presents: on a queue of their own`. Set the value to `'0'` and fully relaunch to compare with the stock queue. Restore the backup EXE to roll back.
+          
+          This fork ports the dedicated D3D12 presentation queue from [upstream PR #1232](https://github.com/larpcity/larp/pull/1232) onto the exact stable AMD source. It targets the pacing symptom described in [upstream issue #2525](https://github.com/larpcity/larp/issues/2525). The ZIP contains only the replacement EXE. GitHub's source archives correspond to the tested build commit.
+          NOTES
+          if ! gh release view 'v1.3.0-amd-present-queue.1' --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            gh release create 'v1.3.0-amd-present-queue.1' 'larp-v1.3.0-amd-present-queue.1-windows-x64.zip' SHA256SUMS.txt \
+              --repo "$GITHUB_REPOSITORY" --target '9582f75bb96ac849cb415a73f00ac3d26f9c7042' \
+              --prerelease --latest=false --title 'LARP stable AMD 1.3.0 present queue experiment' \
+              --notes-file release-notes.md
+          fi
+          gh release view 'v1.3.0-amd-present-queue.1' --repo "$GITHUB_REPOSITORY" --json isDraft,isPrerelease,url,assets
+          mkdir public-download
+          curl --fail --silent --show-error --location --retry 4 \
+            "https://github.com/$GITHUB_REPOSITORY/releases/download/v1.3.0-amd-present-queue.1/larp-v1.3.0-amd-present-queue.1-windows-x64.zip" \
+            --output 'public-download/larp-v1.3.0-amd-present-queue.1-windows-x64.zip'
+          (cd public-download && sha256sum --check ../SHA256SUMS.txt)
